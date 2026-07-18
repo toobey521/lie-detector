@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Toobey 多维测谎分析仪 v2</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a12; --card:#13131f; --card2:#1a1a2e;
+  --accent:#00d4aa; --warn:#ffaa00; --danger:#ff4466;
+  --info:#4488ff; --text:#e0e0f0; --dim:#8888aa;
+  --radius:12px; --purple:#9966ff; --pink:#ff66aa;
+}
+body{font-family:-apple-system,'Segoe UI Emoji','Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.container{max-width:1100px;margin:0 auto;padding:20px}
+
+header{text-align:center;padding:24px 0 16px}
+header h1{font-size:26px;font-weight:700;display:inline-block}
+header h1 .grd{background:linear-gradient(135deg,var(--accent),var(--info));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+header h1 .ico{background:none;-webkit-text-fill-color:initial;font-family:'Segoe UI Emoji','Apple Color Emoji',sans-serif}
+header .sub{color:var(--dim);font-size:13px;margin-top:4px}
+header .disclaimer{color:var(--dim);font-size:10px;margin-top:4px;opacity:.6;line-height:1.4}
+
+/* Controls */
+.control-bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 0}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border:2px solid transparent;
+  border-radius:30px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s;
+  background:var(--card2);color:var(--text);position:relative}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-primary{border-color:var(--accent);color:var(--accent)}
+.btn-primary:hover{background:var(--accent);color:#000}
+.btn-primary.recording{background:var(--danger);border-color:var(--danger);color:#fff;animation:pulse 1.5s infinite}
+.btn-baseline{border-color:var(--info);color:var(--info)}
+.btn-baseline:hover{background:var(--info);color:#fff}
+.btn-baseline.recording{background:var(--info);border-color:var(--info);color:#fff;animation:pulseBlue 1.5s infinite}
+.btn-purple{border-color:var(--purple);color:var(--purple)}
+.btn-purple:hover{background:var(--purple);color:#fff}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,68,102,.5)}50%{box-shadow:0 0 0 12px rgba(255,68,102,0)}}
+@keyframes pulseBlue{0%,100%{box-shadow:0 0 0 0 rgba(68,136,255,.5)}50%{box-shadow:0 0 0 12px rgba(68,136,255,0)}}
+
+/* Upload */
+.upload-zone{
+  border:2px dashed var(--dim);border-radius:var(--radius);padding:20px;text-align:center;
+  cursor:pointer;transition:.2s;margin:6px 0;background:var(--card);}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(0,212,170,.05)}
+.upload-zone.has-file .placeholder{display:none}
+.upload-zone .icon{font-size:28px;margin-bottom:4px}
+.upload-zone .label{color:var(--dim);font-size:12px}
+.upload-zone .label b{color:var(--text)}
+.upload-zone .file-info{display:none;align-items:center;gap:14px;justify-content:center}
+.upload-zone.has-file .file-info{display:flex}
+.upload-zone .fname{color:var(--accent);font-size:13px}
+.upload-zone video{max-height:140px;border-radius:8px}
+
+/* Phase indicator */
+.phase-bar{display:flex;gap:4px;justify-content:center;margin:8px 0}
+.phase-step{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;background:var(--card);color:var(--dim);opacity:.5}
+.phase-step.done{opacity:1;color:var(--accent);background:rgba(0,212,170,.1);border:1px solid var(--accent)}
+.phase-step.active{opacity:1;color:var(--text);background:var(--card2);border:1px solid var(--border,var(--dim))}
+.phase-arrow{color:var(--dim);font-size:14px;opacity:.3}
+
+/* Baseline/Timeline marking */
+.timeline-wrap{background:var(--card);border-radius:var(--radius);padding:12px;margin:8px 0;display:none}
+.timeline-wrap.show{display:block}
+.timeline-canvas-wrap{position:relative}
+.timeline-canvas-wrap canvas{width:100%;height:80px;border-radius:6px;background:#06060e;display:block;cursor:crosshair}
+.timeline-legend{display:flex;gap:14px;margin-top:6px;font-size:11px;color:var(--dim);align-items:center}
+.timeline-legend .tick{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:3px}
+.timeline-legend .tick.baseline{background:var(--info)}
+.timeline-legend .tick.topic{background:var(--danger)}
+.timeline-legend .btn-sm{padding:2px 10px;font-size:11px;margin-left:auto}
+.timeline-info{font-size:11px;color:var(--dim);margin-top:4px;display:flex;gap:16px;justify-content:center}
+
+/* Viz */
+.viz-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.canvas-card{background:var(--card);border-radius:var(--radius);padding:10px}
+.canvas-card .title{font-size:11px;color:var(--dim);margin-bottom:4px;display:flex;justify-content:space-between}
+.canvas-card .val{font-size:12px;color:var(--accent);font-weight:600}
+canvas{width:100%;height:100px;border-radius:6px;background:#06060e;display:block}
+
+/* Meters */
+.meters{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.meter{background:var(--card);border-radius:8px;padding:8px;text-align:center}
+.meter .label{font-size:10px;color:var(--dim)}
+.meter .num{font-size:16px;font-weight:700;margin:2px 0}
+.meter .num.pitch{color:var(--accent)}
+.meter .num.energy{color:var(--info)}
+.meter .num.speed{color:var(--warn)}
+.meter .num.tension{color:var(--danger)}
+.meter .bar{height:3px;background:var(--card2);border-radius:2px;overflow:hidden}
+.meter .bar .fill{height:100%;border-radius:2px;transition:width .2s}
+
+/* Status */
+.status-bar{text-align:center;padding:4px;font-size:12px;color:var(--dim)}
+.status-bar.active{color:var(--accent)}
+.status-bar.error{color:var(--danger)}
+
+/* Results */
+.results{display:none;margin-top:14px}
+.results.show{display:block}
+
+/* Gauge */
+.gauge-section{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:var(--radius);padding:18px 20px;margin-bottom:10px}
+.gauge-wrap{flex-shrink:0;position:relative;width:140px;height:140px}
+.gauge-wrap canvas{width:140px;height:140px;border-radius:0;background:transparent}
+.gauge-label{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--dim);white-space:nowrap}
+.gauge-info{flex:1;min-width:0}
+.gauge-info .verdict{font-size:24px;font-weight:700;margin-bottom:2px}
+.gauge-info .score-line{font-size:13px;color:var(--dim)}
+.gauge-info .score-line span{font-size:20px;font-weight:700;color:var(--text)}
+.gauge-info .sub-score{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.5}
+
+/* Baseline Comparison */
+.baseline-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.bc-card{background:var(--card);border-radius:var(--radius);padding:12px}
+.bc-card .bc-title{font-size:11px;font-weight:600;margin-bottom:6px}
+.bc-card .bc-title .badge{font-size:10px;padding:1px 6px;border-radius:8px;font-weight:600}
+.bc-card .bc-title .badge.bl{background:rgba(68,136,255,.2);color:var(--info)}
+.bc-card .bc-title .badge.tp{background:rgba(255,68,102,.2);color:var(--danger)}
+.bc-item{display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px solid rgba(255,255,255,.03)}
+.bc-item:last-child{border:0}
+.bc-diff{display:flex;justify-content:center;align-items:center;gap:4px;background:var(--card);border-radius:var(--radius);padding:10px;font-size:11px;text-align:center;flex-direction:column}
+.bc-diff .big{font-size:28px;font-weight:700}
+.bc-diff .big.up{color:var(--danger)}
+.bc-diff .big.ok{color:var(--accent)}
+.bc-diff .big.mid{color:var(--warn)}
+
+/* Micro features */
+.micro-card{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.micro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.micro-item{text-align:center;padding:10px;background:var(--card2);border-radius:8px}
+.micro-item .mv{font-size:22px;font-weight:700}
+.micro-item .ml{font-size:10px;color:var(--dim);margin-top:2px}
+.micro-item .m-bar{height:4px;background:var(--card);border-radius:2px;margin-top:6px;overflow:hidden}
+.micro-item .m-bar .mf{height:100%;border-radius:2px;transition:width .5s}
+
+/* Speaker view */
+.speaker-card{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.speaker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:6px}
+.sp-item{padding:10px;border-radius:8px;border-left:4px solid}
+.sp-item .sp-name{font-weight:700;font-size:13px;margin-bottom:4px}
+.sp-item .sp-stat{font-size:11px;color:var(--dim)}
+.sp-item .sp-stat span{color:var(--text);font-weight:600}
+.speaker-timeline{display:flex;height:24px;border-radius:4px;overflow:hidden;margin-top:6px;gap:1px}
+.speaker-timeline .seg{border-radius:2px;min-width:3px;height:100%}
+
+/* Exclusion checklist */
+.exclude-card{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.exclude-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.exclude-item{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 6px;border-radius:6px;cursor:pointer;transition:.15s}
+.exclude-item:hover{background:var(--card2)}
+.exclude-item input[type=checkbox]{accent-color:var(--info);width:14px;height:14px;cursor:pointer}
+.exclude-item.checked{color:var(--dim);text-decoration:line-through;opacity:.5}
+
+/* Radar */
+.radar-card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.radar-card .radar-title{font-size:13px;font-weight:600;margin-bottom:8px}
+.radar-card canvas{width:100%;height:260px;border-radius:0;background:transparent}
+
+/* Detail cards */
+.detail-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.detail-card{background:var(--card);border-radius:var(--radius);padding:12px}
+.detail-card .hdr{font-size:12px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.detail-card .item{display:flex;justify-content:space-between;padding:3px 0;font-size:11px;border-bottom:1px solid rgba(255,255,255,.02)}
+.detail-card .item:last-child{border:0}
+.sc-good{color:var(--accent)}.sc-warn{color:var(--warn)}.sc-bad{color:var(--danger)}
+
+/* Transcript */
+.transcript-card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.transcript-card .hdr{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.transcript-card .hdr .speaker-toggle{display:flex;gap:4px}
+.transcript-card .hdr .speaker-toggle .st-btn{width:12px;height:12px;border-radius:50%;border:2px solid transparent;cursor:pointer;opacity:.5}
+.transcript-card .hdr .speaker-toggle .st-btn.active{opacity:1;border-color:var(--text)}
+.transcript-card .text{font-size:12px;line-height:1.8;color:var(--dim);border-left:3px solid var(--card2);padding-left:10px;min-height:30px;white-space:pre-wrap}
+.transcript-card .text .susp{background:rgba(255,68,102,.18);border-bottom:2px solid var(--danger);border-radius:2px;padding:0 2px}
+.transcript-card .text .emot{background:rgba(0,212,170,.15);border-bottom:2px solid var(--accent);border-radius:2px;padding:0 2px}
+.transcript-card .text .sp-a{background:rgba(68,136,255,.12);border-radius:2px;padding:0 2px}
+.transcript-card .text .sp-b{background:rgba(255,102,170,.12);border-radius:2px;padding:0 2px}
+.transcript-card .text .sp-c{background:rgba(153,102,255,.12);border-radius:2px;padding:0 2px}
+
+/* Tab switches in transcript */
+.tab-mini{display:flex;gap:3px;margin-bottom:6px}
+.tab-mini .tm{font-size:10px;padding:2px 10px;border-radius:10px;cursor:pointer;background:var(--card2);color:var(--dim);border:none;transition:.15s}
+.tab-mini .tm.active{background:var(--info);color:#fff}
+
+footer{text-align:center;padding:24px 0 16px;color:var(--dim);font-size:10px;opacity:.5}
+
+/* Responsive */
+@media(max-width:700px){
+  .viz-grid,.baseline-compare,.detail-grid,.micro-grid{grid-template-columns:1fr}
+  .meters{grid-template-columns:repeat(2,1fr)}
+  .gauge-section{flex-direction:column;text-align:center}
+  .exclude-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1><span class="ico">🔬</span><span class="grd"> 多维测谎分析仪 v2</span></h1>
+  <div class="sub">Toobey Deception Detector — 基线对比 · 微观特征 · 多人分析 · 内容标注</div>
+  <div class="disclaimer">⚠ 声音只能测压力，不能直接测谎言。单一信号不作数，多信号叠加才可疑。仅供参考。</div>
+</header>
+
+<!-- Phase -->
+<div class="phase-bar" id="phaseBar">
+  <span class="phase-step active" data-step="1">1️⃣ 录音/上传</span>
+  <span class="phase-arrow">→</span>
+  <span class="phase-step" data-step="2">2️⃣ 基线标定</span>
+  <span class="phase-arrow">→</span>
+  <span class="phase-step" data-step="3">3️⃣ 分析结果</span>
+</div>
+
+<!-- Controls -->
+<div class="control-bar">
+  <button class="btn btn-baseline" id="btnRecordBaseline" onclick="toggleRecordBaseline()">
+    🟦 录制基线（闲聊）
+  </button>
+  <button class="btn btn-primary" id="btnRecordTopic" onclick="toggleRecordTopic()" disabled>
+    🎤 录制话题
+  </button>
+  <button class="btn btn-info" id="btnPlay" onclick="playAudio()" disabled>▶ 回放</button>
+  <button class="btn btn-purple" id="btnAnalyze" onclick="runAnalysis()" disabled>📊 开始分析</button>
+  <button class="btn" id="btnReset" onclick="resetAll()" style="border-color:var(--dim);color:var(--dim)">↺ 重置</button>
+</div>
+
+<!-- Upload -->
+<div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+  <div class="placeholder">
+    <div class="icon">📂</div>
+    <div class="label">拖入音频文件 或 <b>点击上传</b> — WAV / MP3 / OGG / M4A</div>
+  </div>
+  <div class="file-info">
+    <video id="uploadPreview" controls style="max-height:100px"></video>
+    <div style="text-align:left">
+      <div style="font-weight:600;font-size:13px" id="fileName"></div>
+      <div style="color:var(--dim);font-size:12px" id="fileSize"></div>
+    </div>
+  </div>
+  <input type="file" id="fileInput" accept="audio/*" style="display:none" onchange="handleUpload(this)">
+</div>
+
+<!-- Timeline / Baseline marking -->
+<div class="timeline-wrap" id="timelineWrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <span style="font-size:12px;font-weight:600">⏱️ 音频时间线 — 拖选标注基线段</span>
+    <div style="display:flex;gap:4px">
+      <button class="btn btn-sm btn-baseline" onclick="markSegment('baseline')" style="padding:2px 10px;font-size:11px" id="btnMarkBaseline">📌 标基线</button>
+      <button class="btn btn-sm btn-primary" onclick="markSegment('topic')" style="padding:2px 10px;font-size:11px" id="btnMarkTopic">📌 标话题</button>
+    </div>
+  </div>
+  <div class="timeline-canvas-wrap">
+    <canvas id="timelineCanvas"></canvas>
+  </div>
+  <div class="timeline-legend">
+    <span><span class="tick baseline"></span>基线段（闲聊）</span>
+    <span><span class="tick topic"></span>话题段（关键）</span>
+    <span id="timelineInfo2" style="margin-left:auto">点击拖选 → 点"标基线/标话题"</span>
+  </div>
+  <div class="timeline-info">
+    <span>🟦 基线: <strong id="blDuration">0s</strong></span>
+    <span>🔴 话题: <strong id="tpDuration">0s</strong></span>
+    <span>⏸ 未标: <strong id="unmarkedDuration">全部</strong></span>
+  </div>
+</div>
+
+<!-- Status -->
+<div class="status-bar" id="statusBar">就绪 — 先录一段闲聊作为基线，再录话题段</div>
+
+<!-- Viz -->
+<div class="viz-grid">
+  <div class="canvas-card">
+    <div class="title">🎵 实时波形 <span class="val" id="rmsDisplay">0%</span></div>
+    <canvas id="waveCanvas"></canvas>
+  </div>
+  <div class="canvas-card">
+    <div class="title">📈 频谱能量 <span class="val" id="specDisplay">—</span></div>
+    <canvas id="specCanvas"></canvas>
+  </div>
+</div>
+
+<!-- Meters -->
+<div class="meters">
+  <div class="meter">
+    <div class="label">🎵 基频 (F0)</div>
+    <div class="num pitch" id="pitchVal">— Hz</div>
+    <div class="bar"><div class="fill" id="pitchBar" style="width:0%;background:var(--accent)"></div></div>
+  </div>
+  <div class="meter">
+    <div class="label">📢 音量强度</div>
+    <div class="num energy" id="energyVal">— dB</div>
+    <div class="bar"><div class="fill" id="energyBar" style="width:0%;background:var(--info)"></div></div>
+  </div>
+  <div class="meter">
+    <div class="label">🗣 语速</div>
+    <div class="num speed" id="speedVal">— w/s</div>
+    <div class="bar"><div class="fill" id="speedBar" style="width:0%;background:var(--warn)"></div></div>
+  </div>
+  <div class="meter">
+    <div class="label">⚡ 紧张指数</div>
+    <div class="num tension" id="tensionVal">—</div>
+    <div class="bar"><div class="fill" id="tensionBar" style="width:0%;background:var(--danger)"></div></div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="results" id="resultsSection">
+  <!-- Gauge -->
+  <div class="gauge-section">
+    <div class="gauge-wrap"><canvas id="gaugeCanvas"></canvas><div class="gauge-label">综合可信度</div></div>
+    <div class="gauge-info">
+      <div class="verdict" id="verdict">—</div>
+      <div class="score-line">综合评分：<span id="overallScore">0</span>/100 ｜ 基线偏离度：<span id="deviationScore">0</span>%</div>
+      <div class="sub-score" id="summaryText">等待分析</div>
+    </div>
+  </div>
+
+  <!-- Baseline comparison -->
+  <div class="baseline-compare" id="baselineCompare" style="display:none">
+    <div class="bc-card">
+      <div class="bc-title"><span class="badge bl">基线</span> 闲聊段特征</div>
+      <div id="baselineStats"></div>
+    </div>
+    <div class="bc-card">
+      <div class="bc-title"><span class="badge tp">话题</span> 关键段特征</div>
+      <div id="topicStats"></div>
+    </div>
+  </div>
+
+  <!-- Micro features -->
+  <div class="micro-card">
+    <div class="hdr" style="font-size:13px;font-weight:600">🔬 微观语音特征（专业级指标）</div>
+    <div class="micro-grid" id="microGrid">
+      <div class="micro-item"><div class="mv" id="jitterVal" style="color:var(--accent)">—</div><div class="ml">Jitter (%)<br><span style="font-size:9px;color:var(--dim)">基频周期抖动</span></div><div class="m-bar"><div class="mf" id="jitterBar" style="width:0%"></div></div></div>
+      <div class="micro-item"><div class="mv" id="shimmerVal" style="color:var(--info)">—</div><div class="ml">Shimmer (%)<br><span style="font-size:9px;color:var(--dim)">振幅微波动</span></div><div class="m-bar"><div class="mf" id="shimmerBar" style="width:0%"></div></div></div>
+      <div class="micro-item"><div class="mv" id="hnrVal" style="color:var(--warn)">— dB</div><div class="ml">HNR<br><span style="font-size:9px;color:var(--dim)">谐波噪声比</span></div><div class="m-bar"><div class="mf" id="hnrBar" style="width:0%"></div></div></div>
+    </div>
+  </div>
+
+  <!-- Speaker Analysis -->
+  <div class="speaker-card" id="speakerCard" style="display:none">
+    <div class="hdr" style="font-size:13px;font-weight:600">👥 多人声纹分析 <span style="font-size:11px;color:var(--dim);font-weight:400" id="speakerCount"></span></div>
+    <div class="speaker-grid" id="speakerGrid"></div>
+    <div class="speaker-timeline" id="speakerTimeline"></div>
+  </div>
+
+  <!-- Radar -->
+  <div class="radar-card">
+    <div class="radar-title">📊 六维分析雷达</div>
+    <canvas id="radarCanvas"></canvas>
+  </div>
+
+  <!-- Detail cards -->
+  <div class="detail-grid">
+    <div class="detail-card"><div class="hdr"><span>🎵</span> 声音特征</div><div id="voiceDetails"></div></div>
+    <div class="detail-card"><div class="hdr"><span>📝</span> 语言内容</div><div id="contentDetails"></div></div>
+    <div class="detail-card"><div class="hdr"><span>💓</span> 情绪稳定性</div><div id="emotionDetails"></div></div>
+  </div>
+
+  <!-- Exclusion checklist -->
+  <div class="exclude-card">
+    <div class="hdr" style="font-size:13px;font-weight:600;display:flex;justify-content:space-between">
+      <span>⚠️ 反向排除干扰核对</span>
+      <span style="font-size:10px;color:var(--warn);font-weight:400">勾选后综合评分自动修正</span>
+    </div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:4px">声音异常可能只是紧张/身体不适，不是说谎。排除以下因素后再看结论：</div>
+    <div class="exclude-grid" id="excludeGrid"></div>
+  </div>
+
+  <!-- Transcript -->
+  <div class="transcript-card">
+    <div class="hdr">
+      <span>📃 转写文本 &amp; 可疑标注</span>
+      <span style="font-size:10px;color:var(--dim)">🟥模糊词  🟩情绪词  🟦/🩷 说话人</span>
+    </div>
+    <div class="tab-mini">
+      <button class="tm active" onclick="switchTranscriptView('plain',this)">原文本</button>
+      <button class="tm" onclick="switchTranscriptView('susp',this)">只显示可疑段</button>
+    </div>
+    <div class="text" id="transcriptText">尚未获取语音转写内容。</div>
+  </div>
+</div>
+
+<footer>Toobey Network Technology · Web Audio API + 基线和微观分析 · 仅供研究参考</footer>
+</div>
+
+<div class="snackbar" id="snackbar"></div>
+
+<script>
+'use strict';
+
+// ======================== CONFIG ========================
+const CFG = { fftSize: 2048, sampleRate: 44100 };
+const SP_COLORS = ['#4488ff','#ff66aa','#9966ff','#44ddaa','#ff8844'];
+
+// ======================== STATE ========================
+const S = {
+  stream: null, recorder: null,
+  audioBlob: null,          // full recording blob
+  audioBuffer: null,        // decoded AudioBuffer
+  audioCtx: null,
+  analyser: null, source: null,
+  isRecording: false, isPlaying: false,
+  recStartTime: 0,
+
+  // Baseline / Topic
+  mode: null,               // 'baseline' | 'topic'
+  baselineBlob: null,
+  baselineBuffer: null,
+  topicBlob: null,
+  topicBuffer: null,
+
+  // Timeline marking (for uploaded files)
+  segments: [],             // [{startSample, endSample, type:'baseline'|'topic'}]
+  markingActive: false,
+  markStartSample: 0,
+
+  // Live buffers
+  rmsBuffer: [], pitchBuffer: [], centroidBuffer: [], zcrBuffer: [], flatnessBuffer: [],
+  wordCount: 0, pauseCount: 0, pauseDurations: [],
+  transcript: '',
+  recognition: null, recogActive: false,
+  totalDurationMs: 0,
+
+  // Jitter/Shimmer per chunk
+  jitterChunks: [],
+  shimmerChunks: [],
+  hnrChunks: [],
+
+  // Speaker segments
+  speakerSegments: [],     // [{start,end,cluster}]
+  speakerLabels: {},
+
+  // Results
+  results: null
+};
+
+// ======================== DOM ========================
+const $ = id => document.getElementById(id);
+const waveCanvas = $('waveCanvas'), wCtx = waveCanvas.getContext('2d');
+const specCanvas = $('specCanvas'), sCtx = specCanvas.getContext('2d');
+const gaugeCanvas = $('gaugeCanvas'), gCtx = gaugeCanvas.getContext('2d');
+const radarCanvas = $('radarCanvas'), rCtx = radarCanvas.getContext('2d');
+const tlCanvas = $('timelineCanvas'), tCtx = tlCanvas.getContext('2d');
+
+let animFrameId = null;
+
+// ======================== AUDIO ========================
+function getCtx() {
+  if (!S.audioCtx) S.audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if (S.audioCtx.state === 'suspended') S.audioCtx.resume();
+  return S.audioCtx;
+}
+function createAnalyser() {
+  const a = getCtx().createAnalyser(); a.fftSize = CFG.fftSize; a.smoothingTimeConstant = 0.8; return a;
+}
+function setStatus(msg,type) {
+  const el = $('statusBar'); el.textContent = msg;
+  el.className = 'status-bar' + (type?' '+type:'');
+}
+
+// ======================== PITCH DETECTION ========================
+function detectPitch(buf, sr) {
+  const minP = Math.floor(sr/300), maxP = Math.ceil(sr/75);
+  let bestC=0, bestP=minP;
+  const p = new Float32Array(buf.length);
+  p[0]=buf[0]; for(let i=1;i<buf.length;i++) p[i]=buf[i]-0.95*buf[i-1];
+  for(let i=minP;i<=maxP&&i<buf.length-1;i++) {
+    let c=0,n1=0,n2=0;
+    const end=Math.min(buf.length-i,2048);
+    for(let j=0;j<end;j++){c+=p[j]*p[j+i];n1+=p[j]*p[j];n2+=p[j+i]*p[j+i];}
+    const d=Math.sqrt(n1*n2);
+    if(d>1e-10&&(c/=d)>bestC){bestC=c;bestP=i;}
+  }
+  return bestC>0.35?sr/bestP:0;
+}
+
+// ======================== PERIOD EXTRACTION for Jitter ========================
+function extractPeriods(data, sr) {
+  // Zero-crossing based period extraction
+  const zc = [];
+  for(let i=1;i<data.length;i++) if(data[i-1]>=0&&data[i]<0) zc.push(i);
+  const periods = [];
+  for(let i=2;i<zc.length;i+=2) {
+    const p = zc[i]-zc[i-2];
+    if(p>0){const f=sr/p; if(f>=75&&f<=300) periods.push({period:p,peakIdx:Math.floor((zc[i]+zc[i-2])/2),freq:f});}
+  }
+  return periods;
+}
+function calcJitter(perArr) {
+  if(perArr.length<5) return {jitter:0,shimmer:0};
+  let sumDiff=0, sumAmp=0, ampDiff=0;
+  for(let i=1;i<perArr.length;i++){
+    sumDiff+=Math.abs(perArr[i].period-perArr[i-1].period);
+    const a1=Math.abs(perArr[i].period), a0=Math.abs(perArr[i-1].period);
+    ampDiff+=Math.abs(a1-a0); sumAmp+=a1;
+  }
+  const avgP = perArr.reduce((a,b)=>a+b.period,0)/perArr.length;
+  const avgA = sumAmp/Math.max(1,perArr.length-1);
+  return {
+    jitter: avgP>0?sumDiff/(perArr.length-1)/avgP*100:0,
+    shimmer: avgA>0?ampDiff/(perArr.length-1)/avgA*100:0
+  };
+}
+function calcHNR(data, sr, fundFreq) {
+  if(!fundFreq||fundFreq<50) return 0;
+  const period = Math.round(sr/fundFreq);
+  if(period<10||period>sr/50) return 0;
+  let harm=0, noise=0, count=0;
+  const maxCycles = Math.min(100, Math.floor(data.length/period)-1);
+  for(let c=1;c<maxCycles;c++){
+    const off = c*period;
+    if(off+period>=data.length) break;
+    let h=0,n=0;
+    for(let i=0;i<period;i++){
+      const diff = data[off+i]-data[i];
+      h+=data[i]*data[i];
+      n+=diff*diff;
+    }
+    harm+=h; noise+=n; count++;
+  }
+  return count>0&&noise>0?10*Math.log10(harm/noise):0;
+}
+
+// ======================== RECORDING ========================
+async function toggleRecordBaseline() { await startMode('baseline'); }
+async function toggleRecordTopic() { await startMode('topic'); }
+function stopCommon() {
+  if(S.recorder&&S.recorder.state==='recording') S.recorder.stop();
+  if(S.stream) S.stream.getTracks().forEach(t=>t.stop());
+  S.isRecording=false;
+  if(animFrameId){cancelAnimationFrame(animFrameId);animFrameId=null;}
+  drawIdleWaveform(); drawIdleSpectrum();
+  stopRecognition();
+}
+
+async function startMode(mode) {
+  if(S.isRecording){stopCommon(); updateRecUI(); return;}
+  if(mode==='topic'&&!S.baselineBlob){
+    setStatus('⚠️ 请先录制基线段（闲聊）','error'); return;
+  }
+  try {
+    S.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,sampleRate:{ideal:44100}}});
+    const ctx = getCtx();
+    const src = ctx.createMediaStreamSource(S.stream);
+    S.analyser = createAnalyser(); src.connect(S.analyser);
+    S.recorder = new MediaRecorder(S.stream,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm'});
+    const chunks=[];
+    S.recorder.ondataavailable=e=>{if(e.data.size>0)chunks.push(e.data);};
+    S.recorder.onstop=()=>{
+      const blob = new Blob(chunks,{type:'audio/webm'});
+      if(mode==='baseline'){S.baselineBlob=blob; decodeBlob(blob).then(b=>S.baselineBuffer=b);}
+      else{S.topicBlob=blob; decodeBlob(blob).then(b=>S.topicBuffer=b);}
+      setStatus(`✅ ${mode==='baseline'?'基线':'话题'}录音完成 ${(blob.size/1024).toFixed(0)}KB`);
+      updateRecUI();
+      checkReady();
+    };
+    S.recorder.start(200);
+    S.isRecording=true; S.mode=mode;
+    S.recStartTime=Date.now();
+    S.rmsBuffer=[]; S.pitchBuffer=[]; S.centroidBuffer=[]; S.zcrBuffer=[]; S.flatnessBuffer=[];
+    S.transcript=''; S.wordCount=0; S.pauseCount=0; S.pauseDurations=[];
+    updateRecUI();
+    setStatus(`🔴 录制${mode==='baseline'?'基线（闲聊）':'话题（关键）'}中...`,'active');
+    startLiveAnalysis();
+    startRecognition();
+  } catch(e){
+    setStatus('❌ 麦克风被拒绝: '+e.message,'error');
+  }
+}
+
+function updateRecUI() {
+  const btnB=$('btnRecordBaseline'), btnT=$('btnRecordTopic');
+  btnB.classList.toggle('recording', S.isRecording&&S.mode==='baseline');
+  btnB.innerHTML = S.isRecording&&S.mode==='baseline'?'⏹ 停止基线':'🟦 录制基线';
+  btnT.classList.toggle('recording', S.isRecording&&S.mode==='topic');
+  btnT.innerHTML = S.isRecording&&S.mode==='topic'?'⏹ 停止话题':'🎤 录制话题';
+}
+function decodeBlob(blob) {
+  return blob.arrayBuffer().then(b=>getCtx().decodeAudioData(b));
+}
+function checkReady() {
+  const both = S.baselineBlob && S.topicBlob;
+  const upload = S.audioBuffer;
+  $('btnAnalyze').disabled = !(both || upload);
+  $('btnPlay').disabled = !(both || upload);
+  if(both) setStatus('✅ 基线 + 话题 已就绪，点击分析');
+}
+
+// ======================== UPLOAD & TIMELINE ========================
+function handleUpload(input) {
+  const file = input.files[0]; if(!file) return;
+  $('fileName').textContent = file.name;
+  $('fileSize').textContent = (file.size/1024).toFixed(0)+' KB';
+  $('uploadZone').classList.add('has-file');
+  $('uploadPreview').src = URL.createObjectURL(file);
+  setStatus('解码音频...');
+  const r = new FileReader();
+  r.onload = async e => {
+    try {
+      S.audioBuffer = await getCtx().decodeAudioData(e.target.result);
+      S.audioBlob = file;
+      $('btnAnalyze').disabled = false;
+      $('btnPlay').disabled = false;
+      S.segments = [];
+      // Init timeline
+      $('timelineWrap').classList.add('show');
+      drawTimeline();
+      setStatus(`✅ 解码完成 ${(S.audioBuffer.duration).toFixed(1)}秒 — 请在时间线上标注基线/话题段`,'active');
+    } catch(e){ setStatus('❌ 解码失败: '+e.message,'error'); }
+  }; r.readAsArrayBuffer(file);
+}
+
+// ======================== TIMELINE ========================
+function drawTimeline() {
+  if(!S.audioBuffer) return;
+  const data = S.audioBuffer.getChannelData(0);
+  const cw = tlCanvas.width = tlCanvas.clientWidth * (window.devicePixelRatio||1);
+  const ch = tlCanvas.height = tlCanvas.clientHeight * (window.devicePixelRatio||1);
+  const w = tlCanvas.clientWidth, h = tlCanvas.clientHeight;
+  tCtx.scale(window.devicePixelRatio||1, window.devicePixelRatio||1);
+  tCtx.fillStyle='#06060e'; tCtx.fillRect(0,0,w,h);
+
+  // Draw waveform
+  const step = Math.floor(data.length / w);
+  tCtx.strokeStyle='rgba(255,255,255,0.15)'; tCtx.lineWidth=1;
+  tCtx.beginPath();
+  for(let x=0;x<w;x++){
+    const idx = Math.floor(x*step);
+    const v = data[idx]||0; const y = (v*0.5+1)*h/2;
+    x===0?tCtx.moveTo(x,y):tCtx.lineTo(x,y);
+  }
+  tCtx.stroke();
+
+  // Draw segments
+  S.segments.forEach(seg => {
+    const x1 = seg.startSample/data.length*w;
+    const x2 = seg.endSample/data.length*w;
+    tCtx.fillStyle = seg.type==='baseline'?'rgba(68,136,255,0.25)':'rgba(255,68,102,0.25)';
+    tCtx.fillRect(x1,0,x2-x1,h);
+  });
+
+  // Duration labels
+  updateTimelineInfo();
+}
+
+function updateTimelineInfo() {
+  const dur = S.audioBuffer?S.audioBuffer.duration:0;
+  let blMs=0,tpMs=0;
+  S.segments.forEach(s=>{
+    const ms = (s.endSample-s.startSample)/S.audioBuffer.sampleRate;
+    if(s.type==='baseline') blMs+=ms; else tpMs+=ms;
+  });
+  $('blDuration').textContent = blMs.toFixed(1)+'s';
+  $('tpDuration').textContent = tpMs.toFixed(1)+'s';
+  $('unmarkedDuration').textContent = (dur-blMs-tpMs).toFixed(1)+'s';
+}
+
+// Timeline click-drag
+let tlDragging = false, tlStartX = 0;
+tlCanvas.addEventListener('mousedown', e => {
+  if(!S.audioBuffer) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  tlStartX = (e.clientX - rect.left) / rect.width;
+  tlDragging = true;
+});
+tlCanvas.addEventListener('mousemove', e => {
+  if(!tlDragging||!S.audioBuffer) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  const curX = (e.clientX-rect.left)/rect.width;
+  drawTimeline();
+  const x1 = Math.min(tlStartX,curX)*tlCanvas.clientWidth;
+  const x2 = Math.max(tlStartX,curX)*tlCanvas.clientWidth;
+  tCtx.fillStyle='rgba(255,255,255,0.08)'; tCtx.fillRect(x1,0,x2-x1,tlCanvas.clientHeight);
+});
+tlCanvas.addEventListener('mouseup', e => {
+  if(!tlDragging||!S.audioBuffer) return;
+  tlDragging = false;
+  const rect = tlCanvas.getBoundingClientRect();
+  const x = (e.clientX-rect.left)/rect.width;
+  const startS = Math.floor(Math.min(tlStartX,x)*S.audioBuffer.length);
+  const endS = Math.floor(Math.max(tlStartX,x)*S.audioBuffer.length);
+  if(endS-startS < S.audioBuffer.sampleRate*0.3) return; // min 300ms
+  S.markStartSample = startS;
+  S.markEndSample = endS;
+  $('timelineInfo2').textContent = `已选 ${((endS-startS)/S.audioBuffer.sampleRate).toFixed(1)}s — 点击"标基线"或"标话题"`;
+});
+
+function markSegment(type) {
+  if(!S.markEndSample||!S.markStartSample) return;
+  S.segments.push({startSample:Math.min(S.markStartSample,S.markEndSample), endSample:Math.max(S.markStartSample,S.markEndSample), type});
+  drawTimeline();
+  S.markStartSample=S.markEndSample=0;
+  $('timelineInfo2').textContent = '✅ 已标记 — 继续选择或开始分析';
+  checkReady();
+}
+
+// ======================== PLAYBACK ========================
+function playAudio() {
+  if(S.isPlaying){if(S.source)S.source.stop();S.isPlaying=false;$('btnPlay').textContent='▶ 回放';return;}
+  const buf = S.topicBuffer||S.audioBuffer;
+  if(!buf){setStatus('没有可播放的音频','error');return;}
+  const ctx=getCtx();
+  if(S.source)S.source.disconnect();
+  const src=ctx.createBufferSource();
+  S.source=src; S.analyser=createAnalyser();
+  src.buffer=buf; src.connect(S.analyser); S.analyser.connect(ctx.destination);
+  S.isPlaying=true; $('btnPlay').textContent='⏹ 停止';
+  src.onended=()=>{S.isPlaying=false;$('btnPlay').textContent='▶ 回放';drawIdleWaveform();drawIdleSpectrum();};
+  src.start(0);
+  function vl(){if(!S.isPlaying||!S.analyser){drawIdleWaveform();drawIdleSpectrum();return;}
+    const d=new Uint8Array(S.analyser.frequencyBinCount);
+    S.analyser.getByteTimeDomainData(d);
+    const f=new Uint8Array(S.analyser.frequencyBinCount);
+    S.analyser.getByteFrequencyData(f);
+    drawWaveformFromData(d); drawSpectrumFromData(f);
+    animFrameId=requestAnimationFrame(vl);
+  }
+  if(animFrameId)cancelAnimationFrame(animFrameId); vl();
+}
+
+// ======================== SPEECH RECOGNITION ========================
+function startRecognition() {
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return;
+  S.recognition = new SR();
+  S.recognition.lang='zh-CN'; S.recognition.continuous=true; S.recognition.interimResults=true;
+  S.recognition.onresult = e => {
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal){S.transcript+=t;S.wordCount+=t.replace(/\s/g,'').length;}
+      else interim+=t;
+    }
+    const d = S.transcript+(interim?'\n<em>'+interim+'</em>':'');
+    $('transcriptText').innerHTML = d.replace(/\n/g,'<br>')||'语音识别中...';
+  };
+  S.recognition.onerror=()=>{};
+  S.recognition.start(); S.recogActive=true;
+}
+function stopRecognition() {
+  if(S.recognition&&S.recogActive){try{S.recognition.stop();}catch(e){}S.recogActive=false;}
+}
+
+// ======================== LIVE ANALYSIS ========================
+function startLiveAnalysis() {
+  if(animFrameId)cancelAnimationFrame(animFrameId);
+  let sf=0;
+  function loop(){
+    if(!S.isRecording||!S.analyser){animFrameId=null;return;}
+    const fD=new Uint8Array(S.analyser.frequencyBinCount);
+    const tD=new Uint8Array(S.analyser.frequencyBinCount);
+    S.analyser.getByteFrequencyData(fD);
+    S.analyser.getByteTimeDomainData(tD);
+    const f = extractFeatures(fD,tD,S.audioCtx.sampleRate);
+    const pitch = detectPitch(tD,S.audioCtx.sampleRate);
+    S.rmsBuffer.push(f.rms);
+    if(pitch>0) S.pitchBuffer.push(pitch);
+    S.centroidBuffer.push(f.centroid); S.zcrBuffer.push(f.zcr); S.flatnessBuffer.push(f.flatness);
+    if(f.rms<0.015){sf++;}else{if(sf>5){const pm=sf*(CFG.fftSize/S.audioCtx.sampleRate)*1000;if(pm>200){S.pauseCount++;S.pauseDurations.push(pm);}}sf=0;}
+    updateMeters(f,pitch);
+    drawWaveformFromData(tD); drawSpectrumFromData(fD);
+    animFrameId=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+function extractFeatures(fD,tD,sr) {
+  const len=fD.length; let rms=0,zcr=0,cen=0,tm=0;
+  for(let i=0;i<tD.length;i++){const v=tD[i]/128-1;rms+=v*v;}
+  rms=Math.sqrt(rms/tD.length);
+  for(let i=1;i<tD.length;i++){const v1=tD[i-1]/128-1,v2=tD[i]/128-1;if((v1>=0&&v2<0)||(v1<0&&v2>=0))zcr++;}
+  zcr/=tD.length;
+  for(let i=0;i<len;i++){const f=i*sr/len/2,m=fD[i]/255;cen+=f*m;tm+=m;}
+  const centroid=tm>0?cen/tm:0;
+  let gm=0,am=0,nz=0;
+  for(let i=1;i<len;i++){const m=fD[i]/255;if(m>0.001){gm+=Math.log(m);am+=m;nz++;}}
+  const flat=nz>0&&am>0?Math.exp(gm/nz)/(am/nz):0.5;
+  return {rms,centroid,zcr,flatness:flat};
+}
+
+function updateMeters(f,pitch) {
+  const rmsPct=Math.min(100,Math.round(f.rms*600));
+  $('rmsDisplay').textContent=rmsPct+'%';
+  $('energyVal').textContent=f.rms>0.001?Math.round(20*Math.log10(f.rms/0.00002))+' dB':'-∞ dB';
+  $('energyBar').style.width=rmsPct+'%';
+  if(pitch>0){lastPitch=pitch;$('pitchVal').textContent=Math.round(pitch)+' Hz';$('pitchBar').style.width=Math.min(100,Math.max(0,((pitch-50)/(500-50)*100)))+'%';}
+  const cn=Math.min(1,f.centroid/3000);$('tensionVal').textContent=(cn*100).toFixed(0);$('tensionBar').style.width=(cn*100)+'%';
+  const spd=S.wordCount/((Date.now()-S.recStartTime)/1000);
+  if(spd>0){$('speedVal').textContent=spd.toFixed(1)+' w/s';$('speedBar').style.width=Math.min(100,(spd/5)*100)+'%';}
+}
+
+// ======================== RESET ========================
+function resetAll() {
+  if(S.isRecording)stopCommon();
+  if(S.isPlaying&&S.source)S.source.stop();
+  if(animFrameId){cancelAnimationFrame(animFrameId);animFrameId=null;}
+  S.baselineBlob=null;S.baselineBuffer=null;S.topicBlob=null;S.topicBuffer=null;
+  S.audioBlob=null;S.audioBuffer=null;S.segments=[];S.transcript='';
+  $('resultsSection').classList.remove('show');
+  $('btnAnalyze').disabled=true;$('btnPlay').disabled=true;$('btnRecordTopic').disabled=true;
+  $('fileName').textContent='';$('fileInput').value='';
+  $('uploadZone').classList.remove('has-file');
+  $('timelineWrap').classList.remove('show');
+  $('transcriptText').innerHTML='尚未获取语音转写内容。';
+  drawIdleWaveform();drawIdleSpectrum();
+  ['pitchVal','energyVal','speedVal','tensionVal'].forEach(id=>$(id).textContent='—');
+  ['pitchBar','energyBar','speedBar','tensionBar'].forEach(id=>$(id).style.width='0%');
+  $('rmsDisplay').textContent='0%';
+  setStatus('已重置');
+  S.jitterChunks=[];S.shimmerChunks=[];S.hnrChunks=[];S.speakerSegments=[];
+  updatePhase(1); updateRecUI();
+}
+
+// ======================== PHASE ========================
+function updatePhase(step) {
+  document.querySelectorAll('.phase-step').forEach(el => {
+    const s=parseInt(el.dataset.step);
+    el.classList.toggle('done',s<step);
+    el.classList.toggle('active',s===step);
+  });
+}
+
+// ======================== ANALYSIS ========================
+async function runAnalysis() {
+  $('btnAnalyze').disabled=true;
+  updatePhase(3);
+
+  // Decide which buffer to analyze
+  let targetBuffer = S.topicBuffer || S.audioBuffer;
+  let baselineBuffer = S.baselineBuffer || null;
+
+  if(!targetBuffer){
+    // Try decoding from blob
+    if(S.topicBlob) targetBuffer = await decodeBlob(S.topicBlob);
+    else if(S.audioBlob) targetBuffer = await decodeBlob(S.audioBlob);
+  }
+  if(!targetBuffer){setStatus('❌ 没有音频数据','error');$('btnAnalyze').disabled=false;return;}
+
+  setStatus('⏳ 提取话题段特征...','active');
+  const topicFeatures = await analyzeBuffer(targetBuffer, 'topic');
+  S.totalDurationMs = targetBuffer.duration * 1000;
+
+  // Baseline features
+  let baselineFeatures = null;
+  if(baselineBuffer){
+    setStatus('⏳ 提取基线段特征...','active');
+    baselineFeatures = await analyzeBuffer(baselineBuffer, 'baseline');
+  }
+
+  // If uploaded file with segments, extract per-segment features
+  if(!baselineFeatures && S.segments.length > 0) {
+    const blSegs = S.segments.filter(s => s.type === 'baseline');
+    const tpSegs = S.segments.filter(s => s.type === 'topic');
+    if(blSegs.length > 0) {
+      setStatus('⏳ 提取用户标记的基线段...','active');
+      baselineFeatures = await extractSegmentFeatures(S.audioBuffer, blSegs);
+    }
+    if(tpSegs.length > 0) {
+      setStatus('⏳ 提取用户标记的话题段...','active');
+      topicFeatures = await extractSegmentFeatures(S.audioBuffer, tpSegs);
+    }
+  }
+
+  // Micro features (jitter/shimmer/hnr) on target buffer
+  setStatus('⏳ 微观特征分析（Jitter/Shimmer/HNR）...','active');
+  const microFeatures = await computeMicroFeatures(targetBuffer);
+
+  // Speaker diarization
+  setStatus('⏳ 声纹分割（多人检测）...','active');
+  const speakerResult = await doSpeakerDiarization(targetBuffer);
+
+  // Content analysis
+  setStatus('⏳ 语言内容分析...','active');
+  const contentResult = analyzeContent(S.transcript);
+
+  // Compute final
+  setStatus('⏳ 综合评分...','active');
+  const results = computeResults(topicFeatures, baselineFeatures, microFeatures, contentResult, speakerResult);
+
+  S.results = results;
+  displayResults(results);
+  $('btnAnalyze').disabled = false;
+  setStatus('✅ 分析完成');
+}
+
+// ======================== BUFFER ANALYZER ========================
+async function analyzeBuffer(buf, label) {
+  const data = buf.getChannelData(0);
+  const sr = buf.sampleRate;
+  const frameSize = 2048, hopSize = 512;
+  const maxFrames = Math.min(Math.floor((data.length-frameSize)/hopSize), 3000);
+  const rmsVals=[], pitchVals=[], zcrVals=[];
+
+  const batchSize=300, totalB=Math.ceil(maxFrames/batchSize);
+  for(let bs=0;bs<maxFrames;bs+=batchSize){
+    const be=Math.min(bs+batchSize,maxFrames);
+    await new Promise(r=>setTimeout(r,0));
+    for(let i=bs;i<be;i++){
+      const s=i*hopSize, fr=data.subarray(s,s+frameSize);
+      let sq=0; for(let j=0;j<frameSize;j++)sq+=fr[j]*fr[j];
+      const rms=Math.sqrt(sq/frameSize); rmsVals.push(rms);
+      let z=0; for(let j=1;j<frameSize;j++)if((fr[j-1]>=0&&fr[j]<0)||(fr[j-1]<0&&fr[j]>=0))z++;
+      zcrVals.push(z/frameSize);
+      if(rms>0.01){
+        const td=new Uint8Array(frameSize); for(let j=0;j<frameSize;j++)td[j]=(fr[j]+1)*128;
+        const p=detectPitch(td,sr); if(p>0)pitchVals.push(p);
+      }
+    }
+  }
+  const avgZcr = zcrVals.length>0?zcrVals.reduce((a,b)=>a+b,0)/zcrVals.length:0.05;
+  return {
+    rmsMean: mean(rmsVals), rmsStd: std(rmsVals,mean(rmsVals)),
+    rmsCv: std(rmsVals,mean(rmsVals))/(mean(rmsVals)||0.001),
+    pitchMean: pitchVals.length>0?mean(pitchVals):150,
+    pitchStd: pitchVals.length>0?std(pitchVals,mean(pitchVals)):20,
+    pitchCv: pitchVals.length>0?std(pitchVals,mean(pitchVals))/mean(pitchVals):0.15,
+    centroidMean: avgZcr*40000, flatnessMean: 0.5,
+    speechRate: 2.5, // updated from content
+    pauseCount: 0, totalPauseMs: 0, durationSec: buf.duration
+  };
+}
+
+async function extractSegmentFeatures(buf, segs) {
+  // Combine segments, extract features from concatenated audio
+  const sr = buf.sampleRate;
+  let allData = [];
+  segs.forEach(s => {
+    for(let i=s.startSample;i<s.endSample;i++) allData.push(buf.getChannelData(0)[i]);
+  });
+  if(allData.length < sr*0.5) return null;
+  // Create temp buffer
+  const tmp = getCtx().createBuffer(1, allData.length, sr);
+  tmp.getChannelData(0).set(allData);
+  return await analyzeBuffer(tmp, 'segment');
+}
+
+// ======================== MICRO FEATURES (JITTER/SHIMMER/HNR) ========================
+async function computeMicroFeatures(buf) {
+  const data = buf.getChannelData(0);
+  const sr = buf.sampleRate;
+  const chunkSize = Math.floor(sr * 0.05); // 50ms chunks
+  const hop = Math.floor(chunkSize * 0.5);
+  const maxChunks = Math.min(200, Math.floor((data.length-chunkSize)/hop)||1);
+
+  let jitters=[], shimmers=[], hnrs=[];
+  for(let c=0;c<maxChunks;c++){
+    const s=c*hop;
+    const chunk = data.subarray(s, s+chunkSize);
+    // Detect dominant pitch in this chunk
+    const td = new Uint8Array(chunkSize);
+    for(let j=0;j<chunkSize;j++)td[j]=(chunk[j]+1)*128;
+    const f0 = detectPitch(td, sr);
+    if(f0<75||f0>300) continue;
+
+    const periods = extractPeriods(chunk, sr);
+    if(periods.length<5) continue;
+
+    const js = calcJitter(periods);
+    jitters.push(js.jitter); shimmers.push(js.shimmer);
+
+    const hnr = calcHNR(chunk, sr, f0);
+    if(hnr>-10&&hnr<50) hnrs.push(hnr);
+
+    await new Promise(r=>setTimeout(r,0)); // yield every chunk
+  }
+
+  return {
+    jitter: jitters.length>0?mean(jitters):0,
+    shimmer: shimmers.length>0?mean(shimmers):0,
+    hnr: hnrs.length>0?mean(hnrs):0,
+    jitterMax: jitters.length>0?Math.max(...jitters):0,
+    shimmerMax: shimmers.length>0?Math.max(...shimmers):0
+  };
+}
+
+// ======================== SPEAKER DIARIZATION ========================
+async function doSpeakerDiarization(buf) {
+  const data = buf.getChannelData(0);
+  const sr = buf.sampleRate;
+  const frameSize = Math.floor(sr*0.25); // 250ms frames
+  const hopSize = Math.floor(sr*0.125);
+  const maxFrames = Math.min(200, Math.floor((data.length-frameSize)/hopSize)||1);
+
+  // Extract voice segments and features
+  const segments = [];
+  let inSpeech = false, segStart = 0;
+  for(let i=0;i<maxFrames;i++){
+    const s=i*hopSize;
+    const fr=data.subarray(s,s+frameSize);
+    let rms=0; for(let j=0;j<fr.length;j++)rms+=fr[j]*fr[j];
+    rms=Math.sqrt(rms/fr.length);
+
+    if(rms>0.012 && !inSpeech){inSpeech=true; segStart=s;}
+    else if(rms<0.012 && inSpeech){
+      inSpeech=false;
+      if(s+frameSize-segStart > sr*0.4){
+        const segData = data.subarray(segStart, s+frameSize);
+        const td=new Uint8Array(segData.length);
+        for(let j=0;j<segData.length;j++)td[j]=(segData[j]+1)*128;
+        const p=detectPitch(td,sr);
+        let zcr=0; for(let j=1;j<segData.length;j++)if((segData[j-1]>=0&&segData[j]<0)||(segData[j-1]<0&&segData[j]>=0))zcr++;
+        segments.push({start:segStart, end:s+frameSize, pitch:p||150, zcr:zcr/segData.length, rms});
+      }
+    }
+  }
+  if(inSpeech && data.length-segStart > sr*0.4){
+    const segData = data.subarray(segStart);
+    const td=new Uint8Array(segData.length);
+    for(let j=0;j<segData.length;j++)td[j]=(segData[j]+1)*128;
+    const p=detectPitch(td,sr);
+    let zcr=0; for(let j=1;j<segData.length;j++)if((segData[j-1]>=0&&segData[j]<0)||(segData[j-1]<0&&segData[j]>=0))zcr++;
+    segments.push({start:segStart, end:data.length, pitch:p||150, zcr:zcr/segData.length, rms:0.02});
+  }
+
+  if(segments.length<2) return {segments:[], clusters:0, speakers:[]};
+
+  // Simple clustering: K-means-like by pitch + zcr
+  const k = Math.min(4, Math.max(1, Math.floor(segments.length/3)));
+  const centroids = [];
+  for(let i=0;i<k;i++){const s=segments[Math.floor(i*segments.length/k)];
+    centroids.push({pitch:s.pitch, zcr:s.zcr});}
+
+  let changed=true, iters=0;
+  while(changed&&iters<20){
+    changed=false; iters++;
+    segments.forEach(seg => {
+      let bestD=Infinity,bestC=0;
+      centroids.forEach((c,ci)=>{
+        const d = Math.abs(seg.pitch-c.pitch)*0.01 + Math.abs(seg.zcr-c.zcr)*20;
+        if(d<bestD){bestD=d;bestC=ci;}
+      });
+      if(seg.cluster!==bestC){seg.cluster=bestC;changed=true;}
+    });
+    centroids.forEach((c,i)=>{
+      const members=segments.filter(s=>s.cluster===i);
+      if(members.length){c.pitch=mean(members.map(m=>m.pitch));c.zcr=mean(members.map(m=>m.zcr));}
+    });
+  }
+
+  // Build speaker info
+  const clusterMap = {};
+  segments.forEach(s => {
+    if(!clusterMap[s.cluster]) clusterMap[s.cluster]={count:0,totalMs:0,avgPitch:0,avgZcr:0};
+    clusterMap[s.cluster].count++;
+    clusterMap[s.cluster].totalMs += (s.end-s.start)/sr*1000;
+    clusterMap[s.cluster].avgPitch += s.pitch;
+    clusterMap[s.cluster].avgZcr += s.zcr;
+  });
+  const speakers = Object.entries(clusterMap).sort((a,b)=>b[1].totalMs-a[1].totalMs).map(([k,v],i)=>({
+    id:'speaker'+(i+1), label:'说话人'+(i+1), color:SP_COLORS[i%SP_COLORS.length],
+    segmentsCount:v.count, totalMs:v.totalMs,
+    avgPitch:v.avgPitch/v.count, avgZcr:v.avgZcr/v.count
+  }));
+
+  return {segments, clusters:speakers.length, speakers};
+}
+
+// ======================== CONTENT ANALYSIS ========================
+function analyzeContent(text) {
+  if(!text||text.trim().length<5){
+    return {detailScore:50,logicScore:50,emotionScore:50,vagueScore:50,consistencyScore:50,selfRefScore:50,
+      wordCount:0,suspiciousPhrases:[],emotionalWords:[],details:'文本过短'};
+  }
+  const vw=['可能','也许','大概','基本上','差不多','或许','好像','似乎','应该是','可能吧','大概是','据说','听说','有人说',
+    '我不确定','不确定','记不清了','不记得','忘了','记不太清','不知道','没注意','不太清楚','不清楚','那个','怎么说','嗯','呃','其实吧','老实讲','说实话','就那个','就是说'];
+  const sr=['我','我的','我自己','本人','我们','我们的'];
+  const nw=['不','没','别','不要','没有','不是','不会','不可能','绝不是','绝对没有','肯定没有','从来没有','从未','我发誓'];
+  const ew=['伤心','难过','开心','高兴','愤怒','生气','害怕','恐惧','担心','焦虑','紧张','委屈','冤枉','无奈','失望','绝望','激动','兴奋','愧疚','后悔'];
+  const dw=['当时','然后','首先','其次','最后','左边','右边','前面','后面','早上','中午','晚上','昨天','今天','明天','小时','分钟'];
+
+  const sentences=text.split(/[。！？\n；;]/).filter(s=>s.trim().length>0);
+  const words=text.replace(/[，。！？、；：""''（）【】《》\s]/g,'');
+  const totalC=words.length;
+
+  let vc=0,fv=[]; vw.forEach(w=>{const m=text.match(new RegExp(w,'g'));if(m){vc+=m.length;fv.push(...m);}});
+  let sc=0; sr.forEach(w=>{const m=text.match(new RegExp(w,'g'));if(m)sc+=m.length;});
+  let nc=0; nw.forEach(w=>{const m=text.match(new RegExp(w,'g'));if(m)nc+=m.length;});
+  let ec=0,fe=[]; ew.forEach(w=>{const m=text.match(new RegExp(w,'g'));if(m){ec+=m.length;fe.push(...m);}});
+  let dc=0; dw.forEach(w=>{const m=text.match(new RegExp(w,'g'));if(m)dc+=m.length;});
+
+  const vDens=totalC>0?vc/totalC*100:0;
+  const vagueScore=Math.max(0,Math.min(100,100-vDens*15));
+  const sDens=totalC>0?sc/totalC*100:0;
+  const selfRefScore=sDens<1?40:sDens>12?50:Math.min(100,60+(1-Math.abs(sDens-5)/5)*40);
+  const detailScore=Math.min(100,Math.max(0,(dc/totalC*100||0)*12+30));
+  const avgSL=sentences.length>0?totalC/sentences.length:0;
+  const logicScore=Math.min(100,Math.max(20,avgSL>15?70:avgSL>8?60:40));
+  const eDens=totalC>0?ec/totalC*100:0;
+  const emotScore=eDens<0.5?45:eDens>5?55:Math.min(100,50+eDens*10);
+  const nDens=totalC>0?nc/totalC*100:0;
+  const consistencyScore=Math.max(20,Math.min(100,100-nDens*20));
+
+  return {detailScore:Math.round(detailScore),logicScore:Math.round(logicScore),
+    emotionScore:Math.round(emotScore),vagueScore:Math.round(vagueScore),
+    consistencyScore:Math.round(consistencyScore),selfRefScore:Math.round(selfRefScore),
+    wordCount:totalC,suspiciousPhrases:fv.slice(0,15),emotionalWords:fe.slice(0,10),
+    details:`共${totalC}字 ${sentences.length}句 模糊词${vc} 细节词${dc} 情绪词${ec}`,
+    rawSentences:sentences};
+}
+
+// ======================== COMPUTE RESULTS ========================
+function computeResults(topic, baseline, micro, content, speaker) {
+  // Baseline-based deviation scoring
+  const hasBaseline = baseline !== null;
+
+  // Voice scores
+  const pitchScore = hasBaseline
+    ? Math.max(0, Math.min(100, 100 - Math.abs((topic.pitchCv||0.15)/(baseline.pitchCv||0.15)-1)*120))
+    : Math.max(0, Math.min(100, 100-(topic.pitchCv||0)*150));
+
+  const tensionScore = hasBaseline
+    ? Math.max(0, Math.min(100, 100 - Math.abs((topic.centroidMean||1000)/(baseline.centroidMean||1000)-1)*150))
+    : Math.max(0, Math.min(100, 100-(topic.centroidMean/40)));
+
+  const rate = topic.speechRate||2.5;
+  const baseRate = baseline?baseline.speechRate:3.5;
+  const rateScore = hasBaseline
+    ? Math.max(0, Math.min(100, 100 - Math.abs(rate/baseRate-1)*200))
+    : (rate<1.5?35:rate>7?30:Math.min(100,100-Math.abs(rate-3.5)*20));
+
+  const pauseDensity = topic.durationSec>0?topic.pauseCount/topic.durationSec:0;
+  const basePauseDensity = baseline&&baseline.durationSec>0?baseline.pauseCount/baseline.durationSec:0.1;
+  const pauseScore = hasBaseline
+    ? Math.max(0, Math.min(100, 100 - Math.abs(pauseDensity/basePauseDensity-1)*150))
+    : Math.max(0, Math.min(100, 100-pauseDensity*200));
+
+  const energyScore = hasBaseline
+    ? Math.max(0, Math.min(100, 100 - Math.abs(topic.rmsCv/(baseline.rmsCv||0.3)-1)*100))
+    : Math.max(0, Math.min(100, 100-(topic.rmsCv||0)*80));
+
+  const voiceScore = Math.round(pitchScore*0.25+tensionScore*0.20+rateScore*0.20+pauseScore*0.20+energyScore*0.15);
+
+  // Content score
+  const contentScore = Math.round(
+    (content.detailScore||50)*0.25 + (content.logicScore||50)*0.20 +
+    (content.emotionScore||50)*0.15 + (content.vagueScore||50)*0.25 +
+    (content.consistencyScore||50)*0.15
+  );
+
+  // Emotional stability
+  const emoScore = Math.round(
+    (content.emotionScore||50)*0.35 + energyScore*0.25 + pitchScore*0.20 + (content.selfRefScore||50)*0.20
+  );
+
+  // Micro feature contribution
+  const jitterScore = Math.max(0, Math.min(100, 100-(micro.jitter||0)*50));
+  const shimmerScore = Math.max(0, Math.min(100, 100-(micro.shimmer||0)*20));
+  const hnrScore = Math.max(0, Math.min(100, Math.min(100, ((micro.hnr||15)+5)/0.25)));
+  const microAvg = Math.round((jitterScore+shimmerScore+hnrScore)/3);
+
+  // Speaker-based adjustment
+  const speakerCount = speaker.clusters||1;
+  const speakerAdjust = speakerCount>1?5:0; // multiple speakers = more complex analysis
+
+  // Overall with micro + speaker
+  const overall = Math.round(
+    voiceScore*0.25 + contentScore*0.25 + emoScore*0.20 + microAvg*0.20 + (speakerAdjust)
+  );
+
+  // Baseline deviation strength
+  let deviationPct = 0;
+  if(hasBaseline){
+    const dims = [
+      Math.abs((topic.pitchCv||0.15)/(baseline.pitchCv||0.15)-1),
+      Math.abs(topic.centroidMean/(baseline.centroidMean||1000)-1),
+      Math.abs(topic.speechRate/(baseline.speechRate||3.5)-1),
+      Math.abs(topic.rmsCv/(baseline.rmsCv||0.3)-1)
+    ];
+    deviationPct = Math.round(mean(dims)*100);
+  }
+
+  const verdict = overall>=70?'✅ 可信':overall>=45?'⚠️ 存疑':'🔴 可疑';
+
+  return {
+    overall, verdict, voiceScore, contentScore, emotionScore: emoScore,
+    microAvg, jitterScore, shimmerScore, hnrScore,
+    deviationPct, hasBaseline,
+    dimensions: {
+      pitchStability: Math.round(pitchScore),
+      vocalTension: Math.round(tensionScore),
+      speechRhythm: Math.round(rateScore),
+      hesitationControl: Math.round(pauseScore),
+      emotionalDysregulation: Math.round(100-energyScore),
+      contentAuthenticity: contentScore
+    },
+    audio: topic, baselineAudio: baseline,
+    micro, content, speaker
+  };
+}
+
+// ======================== DISPLAY ========================
+function displayResults(r) {
+  $('resultsSection').classList.add('show');
+  window.scrollTo({top:$('resultsSection').offsetTop-20,behavior:'smooth'});
+
+  // Verdict
+  $('verdict').textContent=r.verdict;
+  $('verdict').style.color=r.overall>=70?'var(--accent)':r.overall>=45?'var(--warn)':'var(--danger)';
+  $('overallScore').textContent=r.overall;
+  $('deviationScore').textContent = r.deviationPct;
+
+  let summary='';
+  if(r.overall>=70) summary='语音特征稳定，内容逻辑一致，情绪平稳。未发现明显欺骗信号。';
+  else if(r.overall>=45) summary='部分指标存在异常，建议进一步核实细节。注意语音紧张度和回避模式。';
+  else summary='多个维度显示高度可疑信号：语音紧张度高、回避性强、情绪异常。建议深入核实。';
+  if(r.hasBaseline) summary += '（基于基线对比）';
+  $('summaryText').textContent = summary;
+
+  drawGauge(r.overall);
+  drawRadar(r.dimensions);
+
+  // Baseline comparison
+  if(r.hasBaseline && r.baselineAudio){
+    $('baselineCompare').style.display='grid';
+    renderBaselineStats(r.baselineAudio, r.audio);
+  } else {
+    $('baselineCompare').style.display='none';
+  }
+
+  // Micro features
+  renderMicroFeatures(r.micro);
+
+  // Speaker
+  if(r.speaker && r.speaker.clusters>0){
+    renderSpeakers(r.speaker);
+    $('speakerCard').style.display='block';
+  } else {
+    $('speakerCard').style.display='none';
+  }
+
+  // Details
+  renderVoiceDetails(r);
+  renderContentDetails(r);
+  renderEmotionDetails(r);
+
+  // Exclusion checklist
+  renderExclusionChecklist(r);
+
+  // Transcript with annotations
+  renderTranscript(r);
+
+  // Phase
+  updatePhase(3);
+}
+
+function renderBaselineStats(base, topic) {
+  const items = [
+    {l:'基频 (F0)', b:base.pitchMean?.toFixed(1)+'Hz', t:topic.pitchMean?.toFixed(1)+'Hz'},
+    {l:'音调变异度', b:base.pitchCv?.toFixed(3), t:topic.pitchCv?.toFixed(3)},
+    {l:'声音紧张度', b:Math.round(base.centroidMean)+'Hz', t:Math.round(topic.centroidMean)+'Hz'},
+    {l:'能量波动', b:base.rmsCv?.toFixed(2), t:topic.rmsCv?.toFixed(2)},
+    {l:'停顿次数', b:base.pauseCount||0, t:topic.pauseCount||0},
+    {l:'时长', b:base.durationSec?.toFixed(1)+'s', t:topic.durationSec?.toFixed(1)+'s'},
+  ];
+  $('baselineStats').innerHTML = items.map(i =>
+    `<div class="bc-item"><span class="lbl">${i.l}</span><span>基线:${i.b} → 话题:${i.t}</span></div>`
+  ).join('');
+  $('topicStats').innerHTML = items.map(i =>
+    `<div class="bc-item"><span class="lbl">${i.l}</span><span>话题:${i.t}</span></div>`
+  ).join('');
+}
+
+function renderMicroFeatures(m) {
+  const j=(m.jitter||0); const s=(m.shimmer||0); const h=(m.hnr||0);
+  $('jitterVal').textContent = j.toFixed(3)+'%';
+  $('jitterVal').style.color = j<0.5?'var(--accent)':j<1.0?'var(--warn)':'var(--danger)';
+  $('jitterBar').style.width = Math.min(100,j*40)+'%';
+  $('jitterBar').style.background = j<0.5?'var(--accent)':j<1.0?'var(--warn)':'var(--danger)';
+
+  $('shimmerVal').textContent = s.toFixed(2)+'%';
+  $('shimmerVal').style.color = s<2.0?'var(--accent)':s<4.0?'var(--warn)':'var(--danger)';
+  $('shimmerBar').style.width = Math.min(100,s*12)+'%';
+  $('shimmerBar').style.background = s<2.0?'var(--accent)':s<4.0?'var(--warn)':'var(--danger)';
+
+  $('hnrVal').textContent = h.toFixed(1)+' dB';
+  $('hnrVal').style.color = h>20?'var(--accent)':h>12?'var(--warn)':'var(--danger)';
+  $('hnrBar').style.width = Math.min(100,Math.max(0,(h+5)/0.3))+'%';
+  $('hnrBar').style.background = h>20?'var(--accent)':h>12?'var(--warn)':'var(--danger)';
+}
+
+function renderSpeakers(sp) {
+  $('speakerCount').textContent = `— 检测到 ${sp.clusters} 个说话人`;
+  $('speakerGrid').innerHTML = sp.speakers.map(s =>
+    `<div class="sp-item" style="border-color:${s.color}">
+      <div class="sp-name" style="color:${s.color}">${s.label}</div>
+      <div class="sp-stat">时长: <span>${(s.totalMs/1000).toFixed(1)}s</span></div>
+      <div class="sp-stat">平均基频: <span>${s.avgPitch.toFixed(0)}Hz</span></div>
+      <div class="sp-stat">语段数: <span>${s.segmentsCount}</span></div>
+    </div>`
+  ).join('');
+
+  // Timeline
+  const dur = S.totalDurationMs/1000||1;
+  $('speakerTimeline').innerHTML = sp.segments.map(s => {
+    const x1 = (s.start/S.audioCtx.sampleRate)/dur*100;
+    const x2 = (s.end/S.audioCtx.sampleRate)/dur*100;
+    const w2 = Math.max(0.3, x2-x1);
+    const color = sp.speakers[s.cluster]?.color||'#555';
+    return `<div class="seg" style="margin-left:${x1}%;width:${w2}%;background:${color}" title="说话人${s.cluster+1}"></div>`;
+  }).join('');
+}
+
+function renderExclusionChecklist(r) {
+  const items = [
+    {id:'cold',l:'🤧 对方感冒/嗓子不舒服/咽炎'},
+    {id:'tired',l:'😴 疲惫/熬夜/状态差'},
+    {id:'shy',l:'🙈 性格内向/说话本来就慢/害羞'},
+    {id:'emotion',l:'😤 委屈/尴尬/害怕被误会'},
+    {id:'recording',l:'📱 录音有杂音/麦克风距离变化'},
+    {id:'sensitive',l:'🔞 问题涉敏感隐私，可能只是尴尬'},
+    {id:'accused',l:'⚠️ 无辜胆小被质问，声音与说谎无异'},
+    {id:'prepared',l:'🎯 对方训练有素/心理素质极强'},
+  ];
+  const grid = $('excludeGrid');
+  grid.innerHTML = items.map(item =>
+    `<label class="exclude-item" id="ex-${item.id}">
+      <input type="checkbox" onchange="updateExclusion()"> ${item.l}
+    </label>`
+  ).join('');
+}
+
+function updateExclusion() {
+  const checked = document.querySelectorAll('#excludeGrid input:checked').length;
+  const total = document.querySelectorAll('#excludeGrid input').length;
+  if(!S.results) return;
+  const adjustment = checked * 8; // each checked item reduces confidence by 8%
+  const adjusted = Math.max(0, Math.min(100, S.results.overall - adjustment));
+  const verdictEl = $('verdict');
+  const adjustedVerdict = adjusted>=70?'✅ 可信':adjusted>=45?'⚠️ 存疑':'🔴 可疑';
+  $('overallScore').textContent = adjusted + ' (原始:' + S.results.overall + ')';
+  verdictEl.textContent = adjustedVerdict + ' (排除后)';
+  verdictEl.style.color = adjusted>=70?'var(--accent)':adjusted>=45?'var(--warn)':'var(--danger)';
+}
+
+function renderTranscript(r) {
+  const text = $('transcriptText');
+  if(!S.transcript||!S.transcript.trim()){
+    text.innerHTML = '⚠ 未获取到语音转写。录音过短或说话不清晰。'; return;
+  }
+  let html = S.transcript.replace(/\n/g,'<br>');
+  // Highlight suspicious phrases
+  if(r.content.suspiciousPhrases){
+    r.content.suspiciousPhrases.forEach(p => {
+      try{html=html.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'<span class="susp">$&</span>');}catch(e){}
+    });
+  }
+  if(r.content.emotionalWords){
+    r.content.emotionalWords.forEach(p => {
+      try{html=html.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'<span class="emot">$&</span>');}catch(e){}
+    });
+  }
+  // Speaker coloring
+  if(r.speaker && r.speaker.segments.length > 1){
+    try{
+      const spSegs = r.speaker.segments;
+      // Simple heuristics: wrap sentence blocks in speaker colors
+      let speakerHtml = '';
+      const sentences = S.transcript.split(/([。！？\n])/);
+      let segIdx = 0;
+      sentences.forEach(s => {
+        if(s.trim()) {
+          const color = spSegs[segIdx%spSegs.length] ? (SP_COLORS[spSegs[segIdx%spSegs.length].cluster] || '') : '';
+          const label = spSegs[segIdx%spSegs.length] ? ('说话人'+(spSegs[segIdx%spSegs.length].cluster+1)) : '';
+          if(label) speakerHtml += `<span class="sp-${['a','b','c'][spSegs[segIdx%spSegs.length]?.cluster]||'a'}">${s}</span>`;
+          else speakerHtml += s;
+          segIdx++;
+        } else speakerHtml += s;
+      });
+      html = speakerHtml;
+    } catch(e){}
+  }
+  text.innerHTML = html;
+}
+
+let transcriptView = 'plain';
+function switchTranscriptView(mode, btn) {
+  transcriptView = mode;
+  document.querySelectorAll('.tab-mini .tm').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(mode==='susp'){
+    // Show only suspicious sentences
+    const text = $('transcriptText');
+    const spans = text.querySelectorAll('.susp');
+    const parents = new Set();
+    // Simple: find sentences with suspicious markers
+    const sentences = S.transcript.split(/[。！？\n]/);
+    const suspSentences = sentences.filter(s => {
+      return S.results.content.suspiciousPhrases.some(p => s.includes(p));
+    });
+    text.innerHTML = suspSentences.length > 0
+      ? suspSentences.map(s => {
+          let h = s;
+          S.results.content.suspiciousPhrases.forEach(p => {try{h=h.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'<span class="susp">$&</span>');}catch(e){}});
+          return h + '。';
+        }).join('<br>')
+      : '无明显的可疑语句';
+  } else {
+    // Restore full text
+    renderTranscript(S.results);
+  }
+}
+
+// ======================== STATS ========================
+function mean(a){return a.length>0?a.reduce((c,d)=>c+d,0)/a.length:0}
+function std(a,m){if(a.length<2)return 0;const mu=m!==undefined?m:mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-mu)**2,0)/(a.length-1));}
+
+// ======================== CANVAS DRAWING ========================
+function drawGauge(score) {
+  const w=gaugeCanvas.clientWidth,h=gaugeCanvas.clientHeight;
+  gaugeCanvas.width=w*(window.devicePixelRatio||1);gaugeCanvas.height=h*(window.devicePixelRatio||1);
+  gCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);
+  gCtx.clearRect(0,0,w,h);
+  const cx=w/2,cy=h/2+6,r=Math.min(w,h)/2-18;
+  gCtx.beginPath();gCtx.arc(cx,cy,r,0.75*Math.PI,2.25*Math.PI);
+  gCtx.strokeStyle='#1a1a2e';gCtx.lineWidth=14;gCtx.lineCap='round';gCtx.stroke();
+  const endA=0.75*Math.PI+(score/100)*1.5*Math.PI;
+  const gr=gCtx.createLinearGradient(cx-r,cy,cx+r,cy);
+  gr.addColorStop(0,'#ff4466');gr.addColorStop(0.4,'#ffaa00');gr.addColorStop(0.7,'#66ddaa');gr.addColorStop(1,'#00d4aa');
+  gCtx.beginPath();gCtx.arc(cx,cy,r,0.75*Math.PI,endA);
+  gCtx.strokeStyle=gr;gCtx.lineWidth=14;gCtx.lineCap='round';gCtx.stroke();
+  gCtx.fillStyle='#e0e0f0';gCtx.font='bold '+(r*0.5)+'px sans-serif';gCtx.textAlign='center';gCtx.textBaseline='middle';gCtx.fillText(score,cx,cy-2);
+  gCtx.fillStyle='#8888aa';gCtx.font=(r*0.16)+'px sans-serif';gCtx.fillText('/100',cx,cy+r*0.3);
+}
+
+function drawRadar(dims) {
+  const labels=['音调稳定','声音放松','语速正常','流畅度','情绪稳定','内容真实'];
+  const keys=['pitchStability','vocalTension','speechRhythm','hesitationControl','emotionalDysregulation','contentAuthenticity'];
+  const vals=keys.map(k=>(dims[k]||50)/100);
+  const w=radarCanvas.clientWidth,h=radarCanvas.clientHeight;
+  radarCanvas.width=w*(window.devicePixelRatio||1);radarCanvas.height=h*(window.devicePixelRatio||1);
+  rCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);
+  rCtx.clearRect(0,0,w,h);
+  const cx=w/2,cy=h/2,r=Math.min(w,h)*0.36,sides=6,step=2*Math.PI/sides,start=-Math.PI/2;
+  for(let lv=1;lv<=5;lv++){const lr=r*lv/5;rCtx.beginPath();for(let i=0;i<=sides;i++){const a=start+i*step;rCtx[i===0?'moveTo':'lineTo'](cx+lr*Math.cos(a),cy+lr*Math.sin(a));}rCtx.strokeStyle='rgba(136,136,170,0.12)';rCtx.lineWidth=1;rCtx.stroke();}
+  for(let i=0;i<sides;i++){const a=start+i*step;rCtx.beginPath();rCtx.moveTo(cx,cy);rCtx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));rCtx.strokeStyle='rgba(136,136,170,0.1)';rCtx.stroke();}
+  rCtx.beginPath();
+  for(let i=0;i<=sides;i++){const idx=i%sides,v=Math.max(0.05,Math.min(1,vals[idx]||0)),a=start+idx*step;rCtx[i===0?'moveTo':'lineTo'](cx+r*v*Math.cos(a),cy+r*v*Math.sin(a));}
+  rCtx.closePath();rCtx.fillStyle='rgba(0,212,170,0.12)';rCtx.fill();rCtx.strokeStyle='#00d4aa';rCtx.lineWidth=2;rCtx.stroke();
+  for(let i=0;i<sides;i++){const v=Math.max(0.05,Math.min(1,vals[i]||0)),a=start+i*step;rCtx.beginPath();rCtx.arc(cx+r*v*Math.cos(a),cy+r*v*Math.sin(a),3.5,0,2*Math.PI);rCtx.fillStyle='#00d4aa';rCtx.fill();}
+  rCtx.fillStyle='#8888aa';rCtx.font='11px sans-serif';rCtx.textAlign='center';rCtx.textBaseline='middle';
+  for(let i=0;i<sides;i++){const a=start+i*step;rCtx.fillText(labels[i],cx+(r+22)*Math.cos(a),cy+(r+22)*Math.sin(a));}
+}
+
+function renderVoiceDetails(r){
+  const a=r.audio;
+  $('voiceDetails').innerHTML=
+    `<div class="item"><span>音调均值</span><span class="${a.pitchMean>80&&a.pitchMean<250?'sc-good':'sc-warn'}">${Math.round(a.pitchMean)} Hz</span></div>
+    <div class="item"><span>音调变异度</span><span class="${(a.pitchCv||0)<0.2?'sc-good':(a.pitchCv||0)<0.35?'sc-warn':'sc-bad'}">${(a.pitchCv||0).toFixed(3)}</span></div>
+    <div class="item"><span>声音紧张度</span><span class="${(a.centroidMean||0)<1500?'sc-good':(a.centroidMean||0)<2500?'sc-warn':'sc-bad'}">${Math.round(a.centroidMean||0)} Hz</span></div>
+    <div class="item"><span>能量波动</span><span class="${(a.rmsCv||0)<0.5?'sc-good':(a.rmsCv||0)<1.0?'sc-warn':'sc-bad'}">${(a.rmsCv||0).toFixed(2)}</span></div>
+    <div class="item"><span>语速</span><span class="${(a.speechRate||0)>1.5&&(a.speechRate||0)<6?'sc-good':'sc-warn'}">${(a.speechRate||0).toFixed(1)} w/s</span></div>
+    <div class="item"><span>停顿次数</span><span class="${(a.pauseCount||0)<5?'sc-good':(a.pauseCount||0)<12?'sc-warn':'sc-bad'}">${a.pauseCount||0}</span></div>
+    <div class="item" style="border:0"><span>声音评分</span><span class="${r.voiceScore>=60?'sc-good':r.voiceScore>=40?'sc-warn':'sc-bad'}">${r.voiceScore}/100</span></div>`;
+}
+function renderContentDetails(r){
+  const c=r.content;
+  $('contentDetails').innerHTML=
+    `<div class="item"><span>细节丰富度</span><span class="${(c.detailScore||50)>=60?'sc-good':(c.detailScore||50)>=40?'sc-warn':'sc-bad'}">${c.detailScore||'—'}/100</span></div>
+    <div class="item"><span>逻辑一致性</span><span class="${(c.logicScore||50)>=60?'sc-good':(c.logicScore||50)>=40?'sc-warn':'sc-bad'}">${c.logicScore||'—'}/100</span></div>
+    <div class="item"><span>模糊/回避词</span><span class="${(c.vagueScore||50)>=60?'sc-good':(c.vagueScore||50)>=40?'sc-warn':'sc-bad'}">${c.vagueScore||'—'}/100</span></div>
+    <div class="item"><span>自我引用</span><span class="${(c.selfRefScore||50)>=60?'sc-good':'sc-warn'}">${c.selfRefScore||'—'}/100</span></div>
+    <div class="item"><span>情感词密度</span><span class="${(c.emotionScore||50)>=50?'sc-good':'sc-warn'}">${c.emotionScore||'—'}/100</span></div>
+    <div class="item"><span>否定/过度否认</span><span class="${(c.consistencyScore||50)>=60?'sc-good':(c.consistencyScore||50)>=40?'sc-warn':'sc-bad'}">${c.consistencyScore||'—'}/100</span></div>
+    <div class="item" style="border:0"><span>内容评分</span><span class="${r.contentScore>=60?'sc-good':r.contentScore>=40?'sc-warn':'sc-bad'}">${r.contentScore}/100</span></div>`;
+}
+function renderEmotionDetails(r){
+  const a=r.audio,c=r.content;
+  $('emotionDetails').innerHTML=
+    `<div class="item"><span>能量波动性</span><span class="${(a.rmsCv||0)<0.5?'sc-good':(a.rmsCv||0)<1.0?'sc-warn':'sc-bad'}">${(a.rmsCv||0).toFixed(2)}</span></div>
+    <div class="item"><span>音调稳定性</span><span class="${(a.pitchCv||0)<0.2?'sc-good':(a.pitchCv||0)<0.35?'sc-warn':'sc-bad'}">${(a.pitchCv||0).toFixed(3)}</span></div>
+    <div class="item"><span>声音紧张度</span><span class="${(a.centroidMean||0)<1500?'sc-good':(a.centroidMean||0)<2500?'sc-warn':'sc-bad'}">${Math.round(a.centroidMean||0)} Hz</span></div>
+    <div class="item"><span>情感词汇</span><span class="${c.emotionScore>=50?'sc-good':'sc-warn'}">${c.emotionScore||'—'}/100</span></div>
+    <div class="item"><span>语速异常</span><span class="${(a.speechRate||0)>1.5&&(a.speechRate||0)<6?'sc-good':'sc-warn'}">${(a.speechRate||0).toFixed(1)} w/s</span></div>
+    <div class="item"><span>停顿频率</span><span class="${(a.pauseCount||0)<5?'sc-good':(a.pauseCount||0)<12?'sc-warn':'sc-bad'}">${a.pauseCount||0}次</span></div>
+    <div class="item" style="border:0"><span>情绪评分</span><span class="${r.emotionScore>=60?'sc-good':r.emotionScore>=40?'sc-warn':'sc-bad'}">${r.emotionScore}/100</span></div>`;
+}
+
+// ======================== IDLE DRAW ========================
+function drawIdleWaveform(){const c=waveCanvas,w=c.clientWidth,h=c.clientHeight;c.width=w*(window.devicePixelRatio||1);c.height=h*(window.devicePixelRatio||1);wCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);wCtx.fillStyle='#06060e';wCtx.fillRect(0,0,w,h);}
+function drawIdleSpectrum(){const c=specCanvas,w=c.clientWidth,h=c.clientHeight;c.width=w*(window.devicePixelRatio||1);c.height=h*(window.devicePixelRatio||1);sCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);sCtx.fillStyle='#06060e';sCtx.fillRect(0,0,w,h);}
+function drawWaveformFromData(d){const c=waveCanvas,w=c.clientWidth,h=c.clientHeight;c.width=w*(window.devicePixelRatio||1);c.height=h*(window.devicePixelRatio||1);wCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);wCtx.fillStyle='#06060e';wCtx.fillRect(0,0,w,h);wCtx.lineWidth=1.5;wCtx.strokeStyle='#00d4aa';wCtx.beginPath();const st=d.length/w;for(let x=0;x<w;x++){const y=(d[Math.floor(x*st)]/128-1)*0.7+1;wCtx.lineTo(x,y*h/2);}wCtx.stroke();}
+function drawSpectrumFromData(d){const c=specCanvas,w=c.clientWidth,h=c.clientHeight;c.width=w*(window.devicePixelRatio||1);c.height=h*(window.devicePixelRatio||1);sCtx.scale(window.devicePixelRatio||1,window.devicePixelRatio||1);sCtx.fillStyle='#06060e';sCtx.fillRect(0,0,w,h);const len=Math.min(d.length,256),bw=w/(len/4);for(let i=0;i<len/4;i++){const hgt=(d[i]/255)*h;const hue=160+(d[i]/255)*60;sCtx.fillStyle='hsl('+hue+',80%,'+(40+d[i]/255*30)+'%)';sCtx.fillRect(i*bw,h-hgt,bw-0.5,hgt);}}
+
+// ======================== SNACKBAR ========================
+function showSnack(msg){const el=$('snackbar');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',3000);}
+
+// ======================== INIT ========================
+drawIdleWaveform();drawIdleSpectrum();
+setStatus('就绪 — 按顺序 ▶️ 先录基线（闲聊）→ 再录话题 → 分析');
+</script>
+</body>
+</html>
